@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>わたしの蔵書館 — Virtual Library</title>
+<meta name="theme-color" content="#27311f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="蔵書館">
+<style>
+  :root{
+    --wall:#33402f;
+    --wall-dark:#27311f;
+    --wood:#7a5230;
+    --wood-dark:#5b3c20;
+    --wood-light:#9a6b3f;
+    --brass:#c9a227;
+    --paper:#f3e9d2;
+    --ink:#1c1714;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(255,220,150,.18), transparent 60%),
+      linear-gradient(var(--wall), var(--wall-dark));
+    color:var(--paper);
+    min-height:100vh;
+    display:flex;flex-direction:column;
+    overflow-x:hidden;
+  }
+  /* ---------- ヘッダー ---------- */
+  header{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:14px 18px 10px;
+    border-bottom:1px solid rgba(201,162,39,.35);
+  }
+  header h1{
+    font-size:1.25rem;font-weight:600;letter-spacing:.35em;
+    color:var(--paper);white-space:nowrap;
+  }
+  header h1 small{display:block;font-size:.55rem;letter-spacing:.25em;color:var(--brass);font-weight:400}
+  .gauge{flex:1;min-width:180px;max-width:380px}
+  .gauge-label{font-size:.68rem;letter-spacing:.1em;opacity:.85;margin-bottom:4px;display:flex;justify-content:space-between}
+  .gauge-bar{
+    height:12px;border:1px solid var(--brass);border-radius:7px;
+    background:rgba(0,0,0,.35);overflow:hidden;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.6);
+  }
+  .gauge-fill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,#8a6d1f,var(--brass),#e8c95a);
+    transition:width .6s ease;
+  }
+  .search input{
+    background:rgba(0,0,0,.3);border:1px solid rgba(201,162,39,.5);
+    border-radius:6px;color:var(--paper);padding:7px 10px;font-size:.85rem;
+    font-family:inherit;width:150px;
+  }
+  .search input::placeholder{color:rgba(243,233,210,.4)}
+  /* ---------- 部屋 ---------- */
+  .room{
+    flex:1;display:flex;flex-direction:column;align-items:center;
+    padding:10px 8px 96px;perspective:1200px;
+  }
+  .compass{display:flex;gap:8px;margin:4px 0 8px}
+  .dot{
+    width:9px;height:9px;border-radius:50%;
+    border:1px solid var(--brass);background:transparent;cursor:pointer;padding:0;
+  }
+  .dot.on{background:var(--brass)}
+  .wall-nav{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+  .wall-name{
+    font-size:1rem;letter-spacing:.3em;color:var(--brass);
+    min-width:7em;max-width:60vw;text-align:center;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .turn-btn,.icon-btn{
+    background:transparent;border:1px solid var(--brass);color:var(--brass);
+    width:38px;height:38px;border-radius:50%;font-size:1rem;cursor:pointer;
+    transition:background .2s;flex-shrink:0;
+  }
+  .icon-btn{width:32px;height:32px;font-size:.85rem}
+  .turn-btn:hover,.icon-btn:hover,.turn-btn:focus-visible,.icon-btn:focus-visible{background:rgba(201,162,39,.18)}
+  .bookcase{
+    width:min(720px,96vw);
+    background:linear-gradient(var(--wood-dark),#4a311a);
+    border:6px solid var(--wood-dark);
+    border-radius:8px;
+    box-shadow:0 18px 40px rgba(0,0,0,.55), inset 0 0 30px rgba(0,0,0,.5);
+    padding:10px 12px 4px;
+    transition:transform .45s ease, opacity .45s ease;
+  }
+  .bookcase.turning{transform:rotateY(70deg) scale(.92);opacity:0}
+  .shelf{
+    position:relative;
+    min-height:158px;
+    display:flex;align-items:flex-end;gap:2px;
+    padding:6px 8px 0;
+    background:linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.15));
+    border-bottom:14px solid var(--wood);
+    border-image:linear-gradient(var(--wood-light),var(--wood-dark)) 0 0 14 0;
+  }
+  .shelf::after{
+    content:"";position:absolute;left:0;right:0;bottom:-14px;height:4px;
+    background:rgba(0,0,0,.4);
+  }
+  .shelf-empty{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:.7rem;letter-spacing:.25em;color:rgba(243,233,210,.25);
+    pointer-events:none;
+  }
+  /* ---------- 本 ---------- */
+  .book{
+    position:relative;
+    border:none;
+    border-radius:2px 2px 0 0;
+    cursor:pointer;
+    display:flex;align-items:flex-start;justify-content:center;
+    writing-mode:vertical-rl;
+    font-family:inherit;
+    font-size:.72rem;letter-spacing:.08em;
+    color:rgba(255,250,235,.92);
+    padding-top:16px;
+    overflow:hidden;
+    box-shadow:inset -3px 0 5px rgba(0,0,0,.45), inset 2px 0 3px rgba(255,255,255,.12);
+    transition:transform .18s ease, box-shadow .18s ease;
+    flex-shrink:0;
+    text-shadow:0 0 2px rgba(0,0,0,.6);
+  }
+  .book:hover,.book:focus-visible{
+    transform:translateY(-10px);
+    box-shadow:inset -3px 0 5px rgba(0,0,0,.45), 0 10px 14px rgba(0,0,0,.5);
+    z-index:2;
+  }
+  .book.lean{transform:rotate(3.5deg) translateY(2px);transform-origin:bottom right}
+  .book.lean:hover{transform:rotate(0) translateY(-10px)}
+  .book .band{position:absolute;top:0;left:0;right:0;height:11px;background:rgba(243,233,210,.85)}
+  .book .gline{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,#8a6d1f,#e8c95a,#8a6d1f)}
+  .book .gline.t{top:8px}
+  .book .gline.b{bottom:10px}
+  .book.hit{outline:2px solid #ffe9a0;outline-offset:2px}
+  .book .title{max-height:112px;overflow:hidden;text-overflow:ellipsis}
+  /* ---------- 下部操作 ---------- */
+  .toolbar{
+    position:fixed;left:0;right:0;bottom:0;
+    display:flex;justify-content:center;gap:10px;flex-wrap:wrap;
+    padding:12px;
+    background:linear-gradient(transparent, rgba(0,0,0,.55) 40%);
+  }
+  .btn{
+    font-family:inherit;font-size:.88rem;letter-spacing:.12em;
+    padding:11px 18px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--brass);
+    background:linear-gradient(#3a2c14,#241a0a);
+    color:var(--paper);
+    box-shadow:0 4px 10px rgba(0,0,0,.4);
+  }
+  .btn.primary{background:linear-gradient(#caa22a,#8a6d1f);color:#241a0a;font-weight:600}
+  .btn:hover{filter:brightness(1.12)}
+  /* ---------- モーダル ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(10,8,5,.65);
+    display:none;align-items:center;justify-content:center;padding:16px;z-index:10;
+  }
+  .overlay.open{display:flex}
+  .card{
+    width:min(440px,94vw);max-height:88vh;overflow-y:auto;
+    background:linear-gradient(#fbf4e2,#efe3c5);
+    color:var(--ink);
+    border-radius:10px;border:1px solid #c9b88a;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);
+    padding:22px 22px 18px;
+  }
+  .card h2{font-size:1.05rem;letter-spacing:.2em;margin-bottom:14px;color:#4a3417}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:.72rem;letter-spacing:.15em;margin-bottom:4px;color:#6b5430}
+  .field input,.field select{
+    width:100%;padding:9px 10px;font-size:.92rem;font-family:inherit;
+    border:1px solid #b9a577;border-radius:6px;background:#fffdf6;color:var(--ink);
+  }
+  .field output{font-size:.8rem;color:#6b5430;margin-left:8px}
+  .field input[type=range]{padding:0}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap}
+  .swatch{
+    width:34px;height:46px;border-radius:3px 3px 0 0;cursor:pointer;
+    border:2px solid transparent;
+    box-shadow:inset -3px 0 4px rgba(0,0,0,.4);
+  }
+  .swatch.on{border-color:#4a3417;outline:2px solid #c9a227;outline-offset:1px}
+  .deco-opts{display:flex;gap:8px;flex-wrap:wrap}
+  .deco{
+    position:relative;width:34px;height:46px;border-radius:3px 3px 0 0;cursor:pointer;
+    background:#6b5430;border:2px solid transparent;overflow:hidden;
+    box-shadow:inset -3px 0 4px rgba(0,0,0,.4);
+  }
+  .deco.on{border-color:#4a3417;outline:2px solid #c9a227;outline-offset:1px}
+  .deco[data-deco="label"]::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:rgba(243,233,210,.9)}
+  .deco[data-deco="gold"]::before{content:"";position:absolute;top:6px;left:0;right:0;height:2px;background:#e8c95a}
+  .deco[data-deco="gold"]::after{content:"";position:absolute;bottom:7px;left:0;right:0;height:2px;background:#e8c95a}
+  .deco-name{font-size:.62rem;color:#6b5430;text-align:center;margin-top:3px;letter-spacing:.05em}
+  .deco-wrap{display:flex;flex-direction:column;align-items:center}
+  .preview-row{display:flex;align-items:flex-end;gap:10px;margin-top:4px}
+  .preview-label{font-size:.7rem;color:#6b5430;letter-spacing:.15em}
+  #previewBook{
+    position:relative;width:34px;height:90px;border-radius:3px 3px 0 0;overflow:hidden;
+    writing-mode:vertical-rl;font-size:.55rem;color:rgba(255,250,235,.95);
+    display:flex;justify-content:center;padding-top:12px;
+    box-shadow:inset -3px 0 4px rgba(0,0,0,.4);text-shadow:0 0 2px rgba(0,0,0,.6);
+  }
+  .card-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+  .btn.ghost{background:transparent;color:#6b5430;border-color:#b9a577}
+  .btn.danger{background:transparent;color:#7a2e2a;border-color:#c08a86}
+  .detail-type{
+    display:inline-block;font-size:.68rem;letter-spacing:.2em;
+    padding:3px 10px;border-radius:99px;color:#fffdf6;margin-bottom:10px;
+  }
+  .detail-meta{font-size:.8rem;color:#6b5430;margin:4px 0}
+  .detail-url{font-size:.78rem;word-break:break-all;color:#2f4a6b;margin:8px 0 2px}
+  .toast{
+    position:fixed;top:14px;left:50%;transform:translateX(-50%);
+    background:rgba(20,15,8,.92);border:1px solid var(--brass);color:var(--paper);
+    padding:9px 18px;border-radius:8px;font-size:.8rem;letter-spacing:.1em;
+    opacity:0;pointer-events:none;transition:opacity .3s;z-index:20;
+  }
+  .toast.show{opacity:1}
+  @media (max-width:480px){
+    header h1{letter-spacing:.2em;font-size:1.05rem}
+    .search input{width:110px}
+    .shelf{min-height:140px}
+    .book .title{max-height:96px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bookcase,.book,.gauge-fill{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>わたしの蔵書館<small>VIRTUAL LIBRARY</small></h1>
+  <div class="gauge">
+    <div class="gauge-label"><span>書庫の容量</span><span id="gaugeText">—</span></div>
+    <div class="gauge-bar"><div class="gauge-fill" id="gaugeFill"></div></div>
+  </div>
+  <div class="search">
+    <input id="searchBox" type="search" placeholder="蔵書をさがす…" aria-label="蔵書をさがす">
+  </div>
+</header>
+
+<main class="room">
+  <div class="compass" id="compass"></div>
+  <div class="wall-nav">
+    <button class="turn-btn" id="turnLeft" aria-label="前の本棚へ">◀</button>
+    <div class="wall-name" id="wallName"></div>
+    <button class="icon-btn" id="renameBtn" aria-label="本棚の名前を変える" title="名前を変える">✎</button>
+    <button class="turn-btn" id="turnRight" aria-label="次の本棚へ">▶</button>
+  </div>
+  <div class="bookcase" id="bookcase"></div>
+</main>
+
+<div class="toolbar">
+  <button class="btn primary" id="addBtn">＋ 本を増やす</button>
+  <button class="btn" id="addShelfBtn">＋ 本棚を追加</button>
+  <button class="btn" id="sampleBtn">見本を並べる</button>
+</div>
+
+<!-- 本の追加モーダル -->
+<div class="overlay" id="addOverlay">
+  <div class="card" role="dialog" aria-label="本を増やす">
+    <h2>新しい本をつくる</h2>
+    <div class="field">
+      <label for="fTitle">タイトル</label>
+      <input id="fTitle" maxlength="40" placeholder="例:お気に入りの料理動画">
+    </div>
+    <div class="field">
+      <label for="fType">種類</label>
+      <select id="fType">
+        <option value="site">ウェブサイト</option>
+        <option value="video">動画</option>
+        <option value="file">ファイル</option>
+        <option value="memo">メモ</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="fUrl">URL(サイト・動画の場合)</label>
+      <input id="fUrl" type="url" placeholder="https://…">
+    </div>
+    <div class="field">
+      <label>背表紙の色</label>
+      <div class="swatches" id="fColors"></div>
+    </div>
+    <div class="field">
+      <label>背表紙の飾り</label>
+      <div class="deco-opts" id="fDecos"></div>
+    </div>
+    <div class="field">
+      <label for="fSize">本の厚み = 容量<output id="fSizeOut">5 GB</output></label>
+      <input id="fSize" type="range" min="1" max="40" value="5">
+    </div>
+    <div class="preview-row">
+      <span class="preview-label">仕上がり:</span>
+      <div id="previewBook"><span class="title" id="previewTitle">題名</span></div>
+    </div>
+    <div class="card-actions">
+      <button class="btn ghost" id="addCancel">やめる</button>
+      <button class="btn primary" id="addSave">棚に置く</button>
+    </div>
+  </div>
+</div>
+
+<!-- 本棚の名前モーダル(追加・変更 兼用) -->
+<div class="overlay" id="shelfOverlay">
+  <div class="card" role="dialog" aria-label="本棚の名前">
+    <h2 id="shelfModalTitle">本棚の名前</h2>
+    <div class="field">
+      <label for="fShelfName">名前</label>
+      <input id="fShelfName" maxlength="14" placeholder="例:仕事の棚、思い出の棚">
+    </div>
+    <div class="card-actions">
+      <button class="btn ghost" id="shelfCancel">やめる</button>
+      <button class="btn primary" id="shelfSave">決定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 詳細モーダル -->
+<div class="overlay" id="detailOverlay">
+  <div class="card" role="dialog" aria-label="本の詳細">
+    <span class="detail-type" id="dType"></span>
+    <h2 id="dTitle"></h2>
+    <p class="detail-meta" id="dMeta"></p>
+    <p class="detail-url"><a id="dLink" href="#" target="_blank" rel="noopener"></a></p>
+    <div class="card-actions">
+      <button class="btn danger" id="dDelete">処分する</button>
+      <button class="btn ghost" id="dClose">閉じる</button>
+      <button class="btn primary" id="dOpen">開く</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ====== 設定 ======
+  let TOTAL_GB = 512;                    // デスクトップ版では実際のディスク容量に置き換わる
+  let desktop = false;                   // Python(pywebview)の中で動いているか
+  const SHELVES_PER_CASE = 5;            // 一つの本棚は五段
+  const TYPE_INFO = {
+    site:  {label:"ウェブサイト", color:"#2f4a6b"},
+    video: {label:"動画",         color:"#7a2e2a"},
+    file:  {label:"ファイル",     color:"#3c5a3a"},
+    memo:  {label:"メモ",         color:"#a8842c"},
+  };
+  const COLORS = [
+    {name:"藍",   hex:"#2f4a6b"},
+    {name:"えんじ", hex:"#7a2e2a"},
+    {name:"松葉", hex:"#3c5a3a"},
+    {name:"芥子", hex:"#a8842c"},
+    {name:"茄子", hex:"#4a3457"},
+    {name:"浅葱", hex:"#2d6e72"},
+    {name:"珊瑚", hex:"#b25e4a"},
+    {name:"墨",   hex:"#3a3733"},
+  ];
+  const DECOS = [
+    {key:"label", name:"紙ラベル"},
+    {key:"gold",  name:"金線"},
+    {key:"plain", name:"無地"},
+  ];
+  const DEFAULT_WALLS = ["北の壁","東の壁","南の壁","西の壁"];
+  const SAMPLES = [
+    {title:"旅の写真 2025", type:"file", size:18},
+    {title:"作業用BGM集", type:"video", size:8, url:"https://example.com"},
+    {title:"レシピのまとめ", type:"site", size:3, url:"https://example.com"},
+    {title:"確定申告メモ", type:"memo", size:1},
+    {title:"映画の感想ノート", type:"memo", size:2},
+    {title:"家計簿データ", type:"file", size:6},
+    {title:"よく見るニュース", type:"site", size:2, url:"https://example.com"},
+    {title:"卒業式の動画", type:"video", size:24, url:"https://example.com"},
+  ];
+
+  // ====== 状態 ======
+  let walls = [];        // [{name}]
+  let books = [];        // {id,title,type,url,size,wall,color,deco,lean}
+  let currentWall = 0;
+  let detailTarget = null;
+  let shelfModalMode = "rename";   // "rename" | "add"
+  let memoryOnly = false;
+  let selColor = COLORS[0].hex;
+  let selDeco = "label";
+
+  // ====== 保存・読込 ======
+  const STORE_KEY = "library-data-v2";
+  const OLD_KEY = "library-books-v1";
+  async function load(){
+    try{
+      let v = null;
+      if(desktop){
+        v = await window.pywebview.api.load_data();   // Pythonがファイルから読む
+      }else{
+        v = localStorage.getItem(STORE_KEY);
+      }
+      if(v){
+        const d = JSON.parse(v);
+        walls = d.walls || [];
+        books = d.books || [];
+      }else if(!desktop){
+        // 旧バージョンからの引き継ぎ
+        const old = localStorage.getItem(OLD_KEY);
+        if(old){
+          books = JSON.parse(old).map(b => ({
+            color: TYPE_INFO[b.type]?.color || "#a8842c",
+            deco: "label",
+            ...b,
+          }));
+        }
+      }
+    }catch(e){ memoryOnly = true; }
+    if(walls.length === 0) walls = DEFAULT_WALLS.map(n => ({name:n}));
+    books.forEach(b => {
+      if(!b.color) b.color = TYPE_INFO[b.type]?.color || "#a8842c";
+      if(!b.deco)  b.deco = "label";
+      if(b.wall >= walls.length) b.wall = 0;
+    });
+  }
+  async function save(){
+    if(memoryOnly) return;
+    try{
+      const text = JSON.stringify({walls, books});
+      if(desktop){
+        await window.pywebview.api.save_data(text);   // Pythonがファイルへ書く
+      }else{
+        localStorage.setItem(STORE_KEY, text);
+      }
+    }catch(e){ memoryOnly = true; }
+  }
+
+  // ====== ユーティリティ ======
+  const $ = id => document.getElementById(id);
+  const usedGB = () => books.reduce((s,b)=>s+b.size,0);
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._tm);
+    toast._tm = setTimeout(()=>t.classList.remove("show"), 2200);
+  }
+  function bookWidth(size){ return 22 + size*2.2; }
+  function bookHeight(seedStr){
+    let h = 0; for(const c of seedStr) h = (h*31 + c.charCodeAt(0)) % 997;
+    return 122 + (h % 28);
+  }
+  function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function decoHtml(deco){
+    if(deco === "label") return '<span class="band"></span>';
+    if(deco === "gold")  return '<span class="gline t"></span><span class="gline b"></span>';
+    return "";
+  }
+  function spineBg(color){
+    return `linear-gradient(180deg, ${color} 0%, rgba(0,0,0,.35) 140%), ${color}`;
+  }
+
+  // ====== ゲージ ======
+  function renderGauge(){
+    const used = usedGB();
+    const pct = Math.min(100, used/TOTAL_GB*100);
+    $("gaugeFill").style.width = pct + "%";
+    $("gaugeText").textContent = `${used} GB / ${TOTAL_GB} GB`;
+  }
+
+  // ====== 本棚描画 ======
+  function renderWall(){
+    $("wallName").textContent = walls[currentWall].name;
+
+    const comp = $("compass");
+    comp.innerHTML = "";
+    walls.forEach((w,i)=>{
+      const d = document.createElement("button");
+      d.className = "dot" + (i===currentWall ? " on" : "");
+      d.setAttribute("aria-label", w.name);
+      d.title = w.name;
+      d.addEventListener("click", ()=>{ currentWall = i; renderWall(); });
+      comp.appendChild(d);
+    });
+
+    const caseEl = $("bookcase");
+    caseEl.innerHTML = "";
+    const wallBooks = books.filter(b=>b.wall===currentWall);
+    const shelfMax = Math.min(caseEl.clientWidth - 40, 680);
+
+    const rows = Array.from({length:SHELVES_PER_CASE}, ()=>({w:0, items:[]}));
+    const overflow = [];
+    for(const b of wallBooks){
+      const w = bookWidth(b.size);
+      const row = rows.find(r => r.w + w <= shelfMax);
+      if(row){ row.w += w + 2; row.items.push(b); } else { overflow.push(b); }
+    }
+
+    rows.forEach(row=>{
+      const shelf = document.createElement("div");
+      shelf.className = "shelf";
+      if(row.items.length === 0){
+        const e = document.createElement("div");
+        e.className = "shelf-empty";
+        e.textContent = "— 空きの棚 —";
+        shelf.appendChild(e);
+      }
+      row.items.forEach(b=>{
+        const el = document.createElement("button");
+        el.className = "book" + (b.lean ? " lean" : "");
+        el.style.width = bookWidth(b.size) + "px";
+        el.style.height = bookHeight(b.title + b.id) + "px";
+        el.style.background = spineBg(b.color);
+        el.dataset.id = b.id;
+        el.setAttribute("aria-label", b.title);
+        el.innerHTML = decoHtml(b.deco) + `<span class="title">${escapeHtml(b.title)}</span>`;
+        el.addEventListener("click", ()=>openDetail(b.id));
+        shelf.appendChild(el);
+      });
+      caseEl.appendChild(shelf);
+    });
+
+    if(overflow.length){
+      toast(`この本棚は満杯です(${overflow.length}冊が置けません)。別の本棚へどうぞ`);
+    }
+  }
+
+  function turn(dir){
+    if(walls.length < 2) return;
+    const caseEl = $("bookcase");
+    caseEl.classList.add("turning");
+    setTimeout(()=>{
+      currentWall = (currentWall + dir + walls.length) % walls.length;
+      renderWall();
+      caseEl.classList.remove("turning");
+    }, 230);
+  }
+
+  // ====== 本の追加 ======
+  function emptiestWall(){
+    const load = walls.map((_,i)=> books.filter(b=>b.wall===i).reduce((s,b)=>s+b.size,0));
+    return load.indexOf(Math.min(...load));
+  }
+  async function addBook(data){
+    if(usedGB() + data.size > TOTAL_GB){
+      toast("書庫の容量が足りません。何か処分しましょう");
+      return false;
+    }
+    books.push({
+      id: Date.now() + "" + Math.floor(Math.random()*999),
+      title: data.title, type: data.type, url: data.url || "",
+      size: data.size, wall: data.wall ?? currentWall,
+      color: data.color || TYPE_INFO[data.type]?.color || "#a8842c",
+      deco: data.deco || "label",
+      lean: Math.random() < 0.12,
+    });
+    await save();
+    renderGauge(); renderWall();
+    return true;
+  }
+
+  // ====== 見た目えらび(色・飾り・プレビュー) ======
+  function buildPickers(){
+    const cWrap = $("fColors");
+    COLORS.forEach(c=>{
+      const b = document.createElement("button");
+      b.className = "swatch";
+      b.style.background = spineBg(c.hex);
+      b.dataset.hex = c.hex;
+      b.title = c.name;
+      b.setAttribute("aria-label", c.name);
+      b.addEventListener("click", e=>{ e.preventDefault(); selColor = c.hex; syncPickers(); });
+      cWrap.appendChild(b);
+    });
+    const dWrap = $("fDecos");
+    DECOS.forEach(d=>{
+      const wrap = document.createElement("div");
+      wrap.className = "deco-wrap";
+      const b = document.createElement("button");
+      b.className = "deco";
+      b.dataset.deco = d.key;
+      b.setAttribute("aria-label", d.name);
+      b.addEventListener("click", e=>{ e.preventDefault(); selDeco = d.key; syncPickers(); });
+      const nm = document.createElement("div");
+      nm.className = "deco-name"; nm.textContent = d.name;
+      wrap.appendChild(b); wrap.appendChild(nm);
+      dWrap.appendChild(wrap);
+    });
+    syncPickers();
+  }
+  function syncPickers(){
+    document.querySelectorAll(".swatch").forEach(s=>s.classList.toggle("on", s.dataset.hex===selColor));
+    document.querySelectorAll(".deco").forEach(d=>{
+      d.classList.toggle("on", d.dataset.deco===selDeco);
+      d.style.background = spineBg(selColor);
+    });
+    const p = $("previewBook");
+    p.style.background = spineBg(selColor);
+    p.querySelectorAll(".band,.gline").forEach(x=>x.remove());
+    p.insertAdjacentHTML("afterbegin", decoHtml(selDeco));
+    $("previewTitle").textContent = $("fTitle").value.trim() || "題名";
+  }
+
+  // ====== 詳細 ======
+  function openDetail(id){
+    const b = books.find(x=>x.id===id); if(!b) return;
+    detailTarget = b;
+    $("dTitle").textContent = b.title;
+    const dt = $("dType");
+    dt.textContent = TYPE_INFO[b.type]?.label || "メモ";
+    dt.style.background = b.color;
+    $("dMeta").textContent = `厚み:${b.size} GB / 置き場所:${walls[b.wall].name}`;
+    const link = $("dLink");
+    if(b.url){ link.href = b.url; link.textContent = b.url; $("dOpen").style.display=""; }
+    else { link.removeAttribute("href"); link.textContent = "(URLなし)"; $("dOpen").style.display="none"; }
+    $("detailOverlay").classList.add("open");
+  }
+
+  // ====== 検索 ======
+  $("searchBox").addEventListener("input", e=>{
+    const q = e.target.value.trim();
+    document.querySelectorAll(".book.hit").forEach(el=>el.classList.remove("hit"));
+    if(!q) return;
+    const found = books.find(b=>b.title.includes(q));
+    if(found){
+      if(found.wall !== currentWall){ currentWall = found.wall; renderWall(); }
+      const el = document.querySelector(`.book[data-id="${found.id}"]`);
+      if(el){ el.classList.add("hit"); el.scrollIntoView({block:"center"}); }
+    }
+  });
+
+  // ====== イベント ======
+  $("turnLeft").addEventListener("click", ()=>turn(-1));
+  $("turnRight").addEventListener("click", ()=>turn(1));
+
+  $("addBtn").addEventListener("click", ()=>{
+    $("fTitle").value=""; $("fUrl").value="";
+    selColor = TYPE_INFO[$("fType").value].color; selDeco = "label";
+    syncPickers();
+    $("addOverlay").classList.add("open"); $("fTitle").focus();
+  });
+  $("addCancel").addEventListener("click", ()=>$("addOverlay").classList.remove("open"));
+  $("fType").addEventListener("change", e=>{ selColor = TYPE_INFO[e.target.value].color; syncPickers(); });
+  $("fTitle").addEventListener("input", syncPickers);
+  $("fSize").addEventListener("input", e=>$("fSizeOut").textContent = e.target.value + " GB");
+  $("addSave").addEventListener("click", async ()=>{
+    const title = $("fTitle").value.trim();
+    if(!title){ toast("タイトルを入れてください"); return; }
+    const ok = await addBook({
+      title, type:$("fType").value, url:$("fUrl").value.trim(),
+      size:+$("fSize").value, color:selColor, deco:selDeco,
+    });
+    if(ok){ $("addOverlay").classList.remove("open"); toast("棚に並べました"); }
+  });
+
+  // 本棚の名前(変更・追加)
+  $("renameBtn").addEventListener("click", ()=>{
+    shelfModalMode = "rename";
+    $("shelfModalTitle").textContent = "本棚の名前を変える";
+    $("fShelfName").value = walls[currentWall].name;
+    $("shelfOverlay").classList.add("open"); $("fShelfName").focus();
+  });
+  $("addShelfBtn").addEventListener("click", ()=>{
+    shelfModalMode = "add";
+    $("shelfModalTitle").textContent = "新しい本棚をつくる";
+    $("fShelfName").value = "本棚 " + (walls.length + 1);
+    $("shelfOverlay").classList.add("open"); $("fShelfName").focus();
+  });
+  $("shelfCancel").addEventListener("click", ()=>$("shelfOverlay").classList.remove("open"));
+  $("shelfSave").addEventListener("click", async ()=>{
+    const name = $("fShelfName").value.trim();
+    if(!name){ toast("名前を入れてください"); return; }
+    if(shelfModalMode === "rename"){
+      walls[currentWall].name = name;
+      toast("名前を変えました");
+    }else{
+      walls.push({name});
+      currentWall = walls.length - 1;
+      toast("新しい本棚ができました");
+    }
+    await save();
+    $("shelfOverlay").classList.remove("open");
+    renderWall();
+  });
+
+  $("dClose").addEventListener("click", ()=>$("detailOverlay").classList.remove("open"));
+  $("dOpen").addEventListener("click", ()=>{
+    if(!detailTarget?.url) return;
+    if(desktop){ window.pywebview.api.open_url(detailTarget.url); }
+    else { window.open(detailTarget.url, "_blank"); }
+  });
+  $("dDelete").addEventListener("click", async ()=>{
+    books = books.filter(b=>b!==detailTarget);
+    await save();
+    $("detailOverlay").classList.remove("open");
+    renderGauge(); renderWall();
+    toast("処分しました");
+  });
+  $("sampleBtn").addEventListener("click", async ()=>{
+    for(const s of SAMPLES){ await addBook({...s, wall: emptiestWall()}); }
+    toast("見本の蔵書を並べました");
+  });
+
+  document.querySelectorAll(".overlay").forEach(o=>{
+    o.addEventListener("click", e=>{ if(e.target===o) o.classList.remove("open"); });
+  });
+  window.addEventListener("resize", renderWall);
+
+  // ====== 起動 ======
+  // Python(pywebview)との接続を少し待つ。つながらなければブラウザ版として動く
+  function waitDesktop(){
+    return new Promise(res=>{
+      if(window.pywebview?.api) return res(true);
+      let done = false;
+      document.addEventListener("pywebviewready", ()=>{ done = true; res(true); });
+      setTimeout(()=>{ if(!done) res(false); }, 1200);
+    });
+  }
+  waitDesktop().then(async isDesk=>{
+    desktop = isDesk;
+    if(desktop){
+      try{
+        const info = await window.pywebview.api.get_disk_info();
+        if(info && info.total_gb) TOTAL_GB = info.total_gb;   // 本棚の総量 = 実際のディスク容量
+      }catch(e){}
+    }
+    await load();
+    buildPickers(); renderGauge(); renderWall();
+  });
+
+  // ====== オフライン対応(PWA) ======
+  if("serviceWorker" in navigator && location.protocol === "https:"){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
